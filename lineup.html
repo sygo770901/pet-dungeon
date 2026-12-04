@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>寵物地城 lineup</title>
+<style>html,body{margin:0;background:#2a2238;overflow:hidden;font-family:"Noto Sans TC",sans-serif}#lab{position:fixed;inset:0;pointer-events:none}.l{position:absolute;transform:translate(-50%,0);color:#fff;font-size:13px;text-shadow:0 1px 2px #000;white-space:nowrap;text-align:center}#t{position:fixed;top:6px;left:10px;color:#ffd86b;font-size:20px;font-weight:bold}</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+</head><body><div id="t"></div><div id="lab"></div>
+<script type="module">
+import * as THREE from 'three';
+import { SPECIES, BOSSES, GEAR_BASES, SETS, SLOTS, makeItem, RARITIES } from './src/data.js?v=2';
+import * as M from './src/models.js?v=2';
+const q = new URLSearchParams(location.search); const mode = q.get('mode') || 'monsters'; const page = +(q.get('page') || 0);
+const W = innerWidth, H = innerHeight;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2a2238);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x554466, 1.0)); const d = new THREE.DirectionalLight(0xffffff, 1.3); d.position.set(5, 10, 8); scene.add(d);
+const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
+const items = []; // {obj, label, x, z}
+const add = (obj, label, x, z, anim) => { obj.position.set(x, 0, z); scene.add(obj); items.push({ obj, label, x, z, anim }); };
+let title = '';
+await M.loadModel('knight');
+if (mode === 'monsters' || mode === 'pets' || mode === 'bosses') {
+  const keys = mode === 'bosses' ? Object.keys(BOSSES) : Object.keys(SPECIES);
+  const need = []; for (const k of keys) { const def = mode === 'bosses' ? BOSSES[k] : SPECIES[k]; need.push(...M.creatureModels(def)); }
+  if (mode === 'bosses') need.push('sword_2handed');
+  await M.loadMany(need);
+  if (mode === 'monsters') { title = `怪物一覽（${keys.length} 種）`; const cols = 9; keys.forEach((k, i) => { const c = M.makeCreature(k); add(c.root, SPECIES[k].name + `\n第${SPECIES[k].floor}層起`, (i % cols - (cols - 1) / 2) * 3.2, Math.floor(i / cols) * 6.0, c.anim); }); }
+  if (mode === 'bosses') { title = `魔王（${keys.length} 種，每 3 層輪流）`; keys.forEach((k, i) => { const c = M.makeCreature(k, { boss: true }); add(c.root, BOSSES[k].name, (i - 1.5) * 7, 0, c.anim); }); }
+  if (mode === 'pets') { const per = 9; const ks = keys.slice(page * per, page * per + per); title = `寵物進化（${page * per + 1}～${page * per + ks.length} / ${keys.length}）：普通 → Lv5 進化 → Lv10 進化`; ks.forEach((k, i) => { for (let s = 0; s < 3; s++) { const c = M.makeCreature(k, { stage: s }); add(c.root, s === 0 ? SPECIES[k].name : s === 1 ? '進化 1' : '進化 2', (i - (ks.length - 1) / 2) * 3.4, s * 7.0, c.anim); } }); }
+}
+if (mode === 'gear' || mode === 'sets') {
+  await M.loadMany(M.GEAR_PRELOAD());
+  if (mode === 'sets') {
+    title = '5 套套裝（整身造型）＋沒穿裝備';
+    const looks = [null, ...Object.keys(SETS)];
+    looks.forEach((sk, i) => { const h = M.makeHero(); const eq = {}; for (const s of SLOTS) eq[s.key] = sk ? makeItem(s.key, 3, 10, SETS[sk].pieces[s.key], sk) : null; M.applyGear(h, eq); h.obj.rotation.y = 0.5; add(h.obj, sk ? SETS[sk].name + '套' : '沒穿裝備', (i - 2.5) * 3.2, 0, h.anim); });
+  } else {
+    const slot = q.get('slot') || 'weapon'; const bases = GEAR_BASES[slot];
+    title = `${SLOTS.find((s) => s.key === slot).name}：${bases.length} 種外觀`;
+    const cols = 8;
+    bases.forEach((b, i) => { const h = M.makeHero(); const eq = { weapon: null, helmet: null, armor: null, cape: null, boots: null, shield: null }; eq[slot] = makeItem(slot, 1 + (i % 4), 10, b.key); M.applyGear(h, eq); h.obj.rotation.y = slot === 'cape' ? 2.6 : slot === 'shield' ? -0.6 : 0.5; add(h.obj, b.name, (i % cols - (cols - 1) / 2) * 2.6, Math.floor(i / cols) * 3.8, h.anim); });
+  }
+}
+document.getElementById('t').textContent = title;
+// 鏡頭框住全部
+const box = new THREE.Box3(); for (const it of items) box.expandByObject(it.obj);
+const hw = Math.min(3, Math.max(1.2, ...items.map((it) => new THREE.Box3().setFromObject(it.obj).getSize(new THREE.Vector3()).x / 2)));
+const xs = items.map((it) => it.x), zs = items.map((it) => it.z);
+const minX = Math.min(...xs) - hw, maxX = Math.max(...xs) + hw;
+const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+c.x = (minX + maxX) / 2; c.z = (Math.min(...zs) + Math.max(...zs)) / 2; sz.x = maxX - minX;
+const dist = Math.max((sz.x + 1.5) / (2 * Math.tan(THREE.MathUtils.degToRad(15)) * (W / H)), (sz.z + sz.y) / (2 * Math.tan(THREE.MathUtils.degToRad(15)))) * 0.85;
+cam.position.set(c.x, c.y + 60 * 0.55, c.z + 60 * 0.85); cam.lookAt(c.x, c.y, c.z); cam.updateMatrixWorld(true);
+{ // 正交鏡頭：把每個模型的外框投影到鏡頭平面，剛好框住（沒有透視造成的邊緣裁切）
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; const p = new THREE.Vector3();
+  for (const it of items) { const b = new THREE.Box3().setFromObject(it.obj); b.min.y = Math.min(b.min.y, -0.6);
+    for (let k = 0; k < 8; k++) { p.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).applyMatrix4(cam.matrixWorldInverse); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } }
+  let hw = (x1 - x0) / 2 * 1.06, hh = (y1 - y0) / 2 * 1.1; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  if (hw / hh > W / H) hh = hw / (W / H); else hw = hh * (W / H);
+  cam.left = cx - hw; cam.right = cx + hw; cam.top = cy + hh; cam.bottom = cy - hh; cam.updateProjectionMatrix(); }
+const now = { t: 0 }; for (const it of items) if (it.anim) M.playAnim(it.anim, 'idle', 0);
+for (const it of items) if (it.anim) it.anim.mixer.update(0.4);
+r.render(scene, cam);
+const lab = document.getElementById('lab'); const v = new THREE.Vector3();
+for (const it of items) { v.set(it.x, -0.3, it.z).project(cam); const e = document.createElement('div'); e.className = 'l'; e.innerHTML = it.label.replace('\n', '<br>'); e.style.left = ((v.x + 1) / 2 * W) + 'px'; e.style.top = ((1 - v.y) / 2 * H) + 'px'; lab.appendChild(e); }
+window.__lineupReady = { count: items.length, failed: M.loadStats.failed };
+</script></body></html>

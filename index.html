@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>寵物地城（暫定）</title>
-<link rel="stylesheet" href="style.css?v=1" />
+<link rel="stylesheet" href="style.css?v=2" />
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -15,73 +15,91 @@
 <body>
 <div id="game"></div>
 
-<!-- 開始畫面 -->
 <div id="start" class="screen">
   <div class="card">
     <h1>寵物地城<span class="tbd">（暫定）</span></h1>
-    <p class="sub">打怪 · 抓寵物 · 刷裝備</p>
+    <p class="sub">打怪 · 抓寵物 · 刷裝備 · 一層一層往下挑戰</p>
     <ul class="howto">
-      <li>🕹️ 移動：電腦用 <b>WASD / 方向鍵</b>，手機用左下角<b>搖桿</b></li>
-      <li>⚔️ 走到怪物旁邊會<b>自動攻擊</b></li>
-      <li>🌀 <b>Q / 技能鈕</b>：旋風斬，打周圍一圈（要等冷卻）</li>
-      <li>🫙 怪物血很少時會<b>頭暈冒星星</b>，按 <b>E / 捕捉鈕</b> 丟捕捉罐，血越少越好抓</li>
-      <li>🐾 抓到的怪物變寵物，最多帶 <b>2 隻</b>一起打（<b>P</b> 開寵物）</li>
-      <li>🎒 走過掉在地上的寶物就會撿起來，<b>I</b> 開背包換裝，6 個部位都會改變外觀</li>
-      <li>💾 會自動存檔</li>
+      <li>🕹️ 移動：電腦 <b>WASD / 方向鍵</b>，手機左下<b>搖桿</b></li>
+      <li>⚔️ 靠近怪物<b>自動攻擊</b>；弓、弩、法杖可以遠距離打</li>
+      <li>🌀 <b>Q / 技能鈕</b>：旋風斬（要等冷卻）</li>
+      <li>🫙 怪物<b>頭暈冒星星</b>時按 <b>E / 捕捉鈕</b>，血越少越好抓（魔王很難抓）</li>
+      <li>🐾 最多帶 <b>2 隻</b>寵物，每種都有特殊能力，<b>5 級、10 級會進化變身</b>（<b>P</b>）</li>
+      <li>📖 <b>圖鑑</b>（<b>C</b>）：收集 26 種怪物＋4 種魔王</li>
+      <li>🎒 6 個部位、上百種組合、5 套套裝，每件都會改變外觀（<b>I</b>）</li>
+      <li>🌀 打夠怪物後會出現<b>傳送門</b>，往下一層；每 3 層有<b>魔王</b>，看到<b>紅圈</b>快躲開！</li>
     </ul>
     <div class="btns">
-      <button id="btnStart" class="big">開始冒險</button>
+      <button id="btnStart" class="big" disabled>載入中…</button>
       <button id="btnNew" class="ghost hidden">重新開始（清除存檔）</button>
     </div>
     <p id="loadMsg" class="small">載入中…</p>
-    <p class="small credit">美術素材：KayKit（Kay Lousberg，CC0）</p>
+    <p class="small credit">美術：KayKit（Kay Lousberg）、Quaternius，皆為 CC0 · 音效音樂：程式即時合成</p>
   </div>
 </div>
 
-<!-- HUD -->
 <div id="hud" class="hidden">
   <div id="topLeft">
     <div class="lv">Lv <span id="lvNum">1</span></div>
     <div class="bars">
-      <div class="bar hp"><div id="hpFill"></div><span id="hpText">100/100</span></div>
+      <div class="bar hp"><div id="hpFill"></div><div id="shieldFill"></div><span id="hpText">100/100</span></div>
       <div class="bar xp"><div id="xpFill"></div></div>
     </div>
   </div>
   <div id="topRight">
     <button id="btnInv" title="背包 (I)">🎒<span>背包</span></button>
     <button id="btnPets" title="寵物 (P)">🐾<span>寵物</span></button>
-    <button id="btnReset" title="重置樓層">🔄<span>重置</span></button>
+    <button id="btnCodex" title="圖鑑 (C)">📖<span>圖鑑</span></button>
+    <button id="btnMenu" title="設定">⚙️<span>設定</span></button>
   </div>
-  <div id="floorLabel">第 1 層 · 奇幻地城</div>
+  <div id="floorLabel"></div>
+  <div id="floorGoal"></div>
   <div id="petBar"></div>
+  <div id="bossBar" class="hidden"><div class="bn" id="bossName"></div><div class="bb"><div id="bossFill"></div></div></div>
   <div id="toast"></div>
   <div id="actions">
     <button id="btnCapture" class="act cap"><span class="ic">🫙</span><span class="lbl">捕捉 E</span><span id="ballCount" class="cnt">5</span></button>
     <button id="btnSkill" class="act skill"><span class="ic">🌀</span><span class="lbl">技能 Q</span><span id="skillCd" class="cd"></span></button>
   </div>
   <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
-  <div id="deadMsg" class="hidden">你倒下了…馬上復活</div>
+  <div id="deadMsg" class="hidden">你倒下了…回到這層的起點</div>
 </div>
 
-<!-- 背包 -->
+<div id="loading" class="hidden"><div id="loadingText">前往下一層…</div></div>
+
+<div id="menuPanel" class="panel hidden">
+  <div class="phead"><b>⚙️ 設定</b><button class="close" data-close="menuPanel">✕</button></div>
+  <div class="pbody menu">
+    <button id="btnMute">🔊 聲音：開</button>
+    <button id="btnGfx">✨ 畫質：高</button>
+    <button id="btnReset">🔄 重置這一層</button>
+    <div class="small" id="menuInfo"></div>
+  </div>
+</div>
+
 <div id="invPanel" class="panel hidden">
   <div class="phead"><b>🎒 背包與裝備</b><button class="close" data-close="invPanel">✕</button></div>
   <div class="pbody">
     <div id="statLine" class="statline"></div>
     <div id="equipSlots" class="slots"></div>
+    <div id="setBox"></div>
     <div class="row"><button id="btnAutoEquip">✨ 自動穿最強</button><span id="invCount" class="small"></span></div>
     <div id="invGrid" class="grid"></div>
     <div id="itemDetail" class="detail hidden"></div>
   </div>
 </div>
 
-<!-- 寵物 -->
 <div id="petPanel" class="panel hidden">
-  <div class="phead"><b>🐾 寵物（最多帶 2 隻出戰）</b><button class="close" data-close="petPanel">✕</button></div>
+  <div class="phead"><b>🐾 寵物（最多帶 2 隻）</b><button class="close" data-close="petPanel">✕</button></div>
   <div class="pbody"><div id="petList"></div></div>
 </div>
 
+<div id="codexPanel" class="panel wide hidden">
+  <div class="phead"><b>📖 圖鑑 <span id="codexCount"></span></b><button class="close" data-close="codexPanel">✕</button></div>
+  <div class="pbody"><div id="codexGrid" class="codex"></div><div id="codexDetail" class="detail hidden"></div></div>
+</div>
+
 <div id="dmgLayer"></div>
-<script type="module" src="src/main.js?v=1"></script>
+<script type="module" src="src/main.js?v=2"></script>
 </body>
 </html>
